@@ -11,20 +11,22 @@ class PPersona:
         st.title("📝 Registro de Personas")
         st.markdown("### Complete el formulario para registrar una nueva persona")
 
-        # Formulario de registro
-        with st.form(key="formulario_registro", clear_on_submit=True):
+        with st.form(key="formulario_registro", clear_on_submit=True, border=True):
             col1, col2 = st.columns(2)
 
             with col1:
                 doc_identidad = st.text_input(
                     "Documento de Identidad *",
                     placeholder="Ej: 12345678",
-                    help="Número de documento sin puntos ni guiones"
-                )
+                    help="Solo números, sin puntos ni guiones",
+                    max_chars=15
+                ).strip()
+
                 nombre = st.text_input(
                     "Nombre Completo *",
-                    placeholder="Ej: Juan Pérez"
-                )
+                    placeholder="Ej: Juan Pérez",
+                    help="Nombre y apellido"
+                ).strip()
 
             with col2:
                 edad = st.number_input(
@@ -32,10 +34,15 @@ class PPersona:
                     min_value=0,
                     max_value=120,
                     step=1,
-                    help="Edad en años"
+                    value=18,
+                    help="Edad en años completos"
                 )
 
-            submitted = st.form_submit_button("💾 Guardar Persona", type="primary", use_container_width=True)
+            submitted = st.form_submit_button(
+                "💾 Guardar Persona",
+                type="primary",
+                use_container_width=True
+            )
 
             if submitted:
                 self.procesar_guardado(doc_identidad, nombre, edad)
@@ -45,54 +52,69 @@ class PPersona:
         self.mostrar_personas()
 
     def procesar_guardado(self, doc_identidad: str, nombre: str, edad: int):
-        # Validaciones
-        if not doc_identidad.strip() or not nombre.strip():
+        if not doc_identidad or not nombre:
             st.error("❌ El documento de identidad y el nombre son obligatorios.")
             return
 
-        if edad < 0 or edad > 120:
-            st.error("❌ La edad debe estar entre 0 y 120 años.")
-            return
-
-        if not str(edad).isdigit() or edad != int(edad):
-            st.error("❌ La edad debe ser un número entero.")
-            return
-
-        # Crear diccionario del cliente
         persona = {
-            "docidentidad": doc_identidad.strip(),
-            "nombres": nombre.strip().title(),
+            "docidentidad": doc_identidad,
+            "nombres": nombre,
             "edad": int(edad)
         }
 
         try:
-            resultado = self.lPersona.insertarPersona(persona)
-            if resultado:
-                st.success(f"✅ Persona '{nombre.strip().title()}' registrada correctamente.")
-                st.balloons()  # Efecto visual divertido
-                st.rerun()  # Recarga la página para mostrar la nueva persona inmediatamente
-            else:
-                st.warning("⚠️ No se pudo registrar la persona. Posible duplicado o error interno.")
+            self.lPersona.insertar_persona(persona)
+            st.success(f"✅ Persona '{nombre.title()}' registrada correctamente.")
+            st.balloons()
+            st.rerun()
+        except ValueError as ve:
+            st.error(f"❌ {str(ve)}")
         except Exception as e:
-            st.error(f"❌ Error al guardar: {str(e)}")
+            mensaje = str(e).lower()
+            if "documento" in mensaje and ("existe" in mensaje or "duplicate" in mensaje or "unique" in mensaje):
+                st.warning("⚠️ " + str(e))
+            else:
+                st.error(f"❌ Error inesperado: {str(e)}")
 
     def mostrar_personas(self):
         try:
-            lista_personas = self.lPersona.mostrarPersona()
-            if lista_personas.empty:
+            personas = self.lPersona.mostrar_personas()
+
+            if not personas:
                 st.info("ℹ️ No hay personas registradas aún.")
                 return
 
-            # Mejora visual del dataframe
-            st.dataframe(
-                lista_personas,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "docidentidad": st.column_config.TextColumn("Documento"),
-                    "nombres": st.column_config.TextColumn("Nombre Completo"),
-                    "edad": st.column_config.NumberColumn("Edad", format="%d años")
-                }
-            )
+            for idx, p in enumerate(personas):
+                with st.expander(f"{p['nombres']} (Doc: {p['docidentidad']})"):
+                    col_edit1, col_edit2 = st.columns(2)
+
+                    with col_edit1:
+                        new_doc = st.text_input("Documento", value=p['docidentidad'], key=f"doc_{idx}")
+                        new_nombre = st.text_input("Nombre Completo", value=p['nombres'], key=f"nombre_{idx}")
+
+                    with col_edit2:
+                        new_edad = st.number_input("Edad", value=p['edad'], min_value=0, max_value=120, key=f"edad_{idx}")
+
+                    col_btn1, col_btn2 = st.columns(2)
+
+                    with col_btn1:
+                        if st.button("Actualizar", key=f"update_{idx}"):
+                            updated_persona = {
+                                "docidentidad": new_doc,
+                                "nombres": new_nombre,
+                                "edad": new_edad
+                            }
+                            self.lPersona.actualizar_persona(p['docidentidad'], updated_persona)
+                            st.success("✅ Actualizado correctamente.")
+                            st.rerun()
+
+                    with col_btn2:
+                        if st.button("Eliminar", key=f"delete_{idx}"):
+                            self.lPersona.eliminar_persona(p['docidentidad'])
+                            st.success("✅ Eliminado correctamente.")
+                            st.rerun()
+
+            st.caption(f"Total de personas registradas: **{len(personas)}**")
+
         except Exception as e:
-            st.error(f"Error al cargar las personas: {str(e)}")
+            st.error(f"❌ Error al cargar la lista de personas: {str(e)}")

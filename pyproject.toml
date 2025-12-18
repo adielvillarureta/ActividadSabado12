@@ -5,5 +5,12 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-
+    "streamlit",
+    "pandas",
+    "supabase[without-roaring]",  
+    "python-dotenv", 
+    "postgrest",      
+    "realtime-py",
+    "storage3",
+    "gotrue"
 ]
