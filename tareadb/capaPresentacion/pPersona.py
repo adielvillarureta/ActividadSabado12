@@ -1,6 +1,6 @@
 from capaLogica.lPersona import LPersona
 import streamlit as st
-import pandas as pd
+
 
 class PPersona:
     def __init__(self):
@@ -31,6 +31,7 @@ class PPersona:
                     'nombres': txtNombre,
                     'direccion': txtDireccion,
                     'num. telefono': txttelefono,
+                    'tipos': txttipo,
                     'correo': txtcorreo,
                     'fecha registro': str(txtfecha_regitro), 
                     'estado': txtestado,
